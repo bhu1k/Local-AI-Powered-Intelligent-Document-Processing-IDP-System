@@ -1,19 +1,22 @@
-
-.venv/
+# Python
 __pycache__/
 *.py[cod]
-.ipynb_checkpoints/
 
+# Virtual environment
+.venv/
+venv/
+
+# Environment variables and secrets
 .env
+.env.*
+
+# Generated document data
+data/input/
+data/processed/
+data/output/
+
+# macOS
 .DS_Store
 
-data/input/*
-data/processed/*
-data/output/*
-
-*.log
-.pytest_cache/
-
-!data/input/.gitkeep
-!data/processed/.gitkeep
-!data/output/.gitkeep
+# IDE
+.vscode/
