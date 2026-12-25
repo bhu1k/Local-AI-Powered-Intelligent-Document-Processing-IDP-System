@@ -7,6 +7,7 @@ from src.ingestion.manifest import update_manifest
 
 from src.extraction.document_extractor import extract_document
 from src.extraction.field_extractor import extract_fields
+from src.LLM.field_extractor import extract_fields_with_LLM
 
 from src.classification.classifier import classify_document
 from src.validation.validator import validate_fields
@@ -172,24 +173,139 @@ def main():
                 classification_result["confidence"]
             )
 
+            
             # STEP 4: STRUCTURED FIELD EXTRACTION
-            print("\nStarting structured field extraction...")
+            print("\nStarting LLM-based structured field extraction...")
 
-            field_extraction_result = extract_fields(
-                extracted_text,
-                document_type
+            validation_result = None
+
+            field_extraction_result = extract_fields_with_LLM(
+                document_type=document_type,
+                document_text=extracted_text
+            )
+
+            if field_extraction_result["status"] == "success":
+
+                field_extraction_result["extraction_engine"] = "ollama"
+
+                print("LLM extraction successful.")
+
+                extracted_fields = field_extraction_result["fields"]
+
+                # STEP 5: DATA VALIDATION
+                print("\nStarting data validation...")
+
+                validation_result = validate_fields(extracted_fields)
+
+                print("LLM validation status:", validation_result["status"])
+
+                # If LLM extraction fails validation, try rule-based extraction.
+                if validation_result["status"] == "failed":
+
+                    print("\nLLM result failed validation.")
+                    print("Trying rule-based extraction as fallback...")
+
+                    rule_based_result = extract_fields(
+                        extracted_text,
+                        document_type
+                    )
+
+                    if rule_based_result["status"] == "success":
+
+                        rule_based_fields = rule_based_result["fields"]
+
+                        rule_based_validation = validate_fields(
+                            rule_based_fields
+                        )
+
+                        print(
+                            "Rule-based validation status:",
+                            rule_based_validation["status"]
+                        )
+
+                        if rule_based_validation["status"] != "failed":
+
+                            print(
+                                "Rule-based extraction passed validation."
+                            )
+
+                            field_extraction_result = rule_based_result
+                            field_extraction_result["extraction_engine"] = "rule_based"
+
+                            extracted_fields = rule_based_fields
+                            validation_result = rule_based_validation
+
+                        else:
+
+                            print(
+                                "Rule-based extraction also failed validation."
+                            )
+                            print("Keeping the original LLM result.")
+
+                            field_extraction_result["fallback_attempt"] = {
+                                "extraction_engine": "rule_based",
+                                "status": rule_based_result["status"],
+                                "validation": rule_based_validation
+                            }
+
+                    else:
+
+                        print("Rule-based extraction failed.")
+
+                        field_extraction_result["fallback_attempt"] = {
+                            "extraction_engine": "rule_based",
+                            "status": rule_based_result["status"],
+                            "reason": rule_based_result.get("reason")
+                        }
+
+                else:
+
+                    print("LLM result passed validation.")
+
+            else:
+
+                print(
+                    "LLM extraction failed:",
+                    field_extraction_result.get("reason")
+                )
+
+                print("Falling back to rule-based extraction...")
+
+                field_extraction_result = extract_fields(
+                    extracted_text,
+                    document_type
+                )
+
+                field_extraction_result["extraction_engine"] = "rule_based"
+
+                if field_extraction_result["status"] == "success":
+
+                    extracted_fields = field_extraction_result["fields"]
+
+                    print("\nValidating rule-based extraction...")
+
+                    validation_result = validate_fields(extracted_fields)
+
+                    print(
+                        "Rule-based validation status:",
+                        validation_result["status"]
+                    )
+
+            print(
+                "\nField extraction status:",
+                field_extraction_result["status"]
             )
 
             print(
-                "Field extraction status:",
-                field_extraction_result["status"]
+                "Extraction engine:",
+                field_extraction_result.get("extraction_engine")
             )
 
             if field_extraction_result["status"] == "success":
 
                 extracted_fields = field_extraction_result["fields"]
 
-                print("\nExtracted fields:")
+                print("\nFinal extracted fields:")
 
                 print(
                     json.dumps(
@@ -199,25 +315,32 @@ def main():
                     )
                 )
 
-                # STEP 5: DATA VALIDATION
-                print("\nStarting data validation...")
+                if validation_result is not None:
 
-                validation_result = validate_fields(extracted_fields)
+                    print(
+                        "\nFinal validation status:",
+                        validation_result["status"]
+                    )
 
-                print("Validation status:", validation_result["status"])
+                    if validation_result["errors"]:
 
-                if validation_result["errors"]:
-                    print("\nValidation errors:")
-                    for error in validation_result["errors"]:
-                        print("-", error)
+                        print("\nValidation errors:")
 
-                if validation_result["warnings"]:
-                    print("\nValidation warnings:")
-                    for warning in validation_result["warnings"]:
-                        print("-", warning)
+                        for error in validation_result["errors"]:
+                            print("-", error)
 
-                if not validation_result["errors"] and not validation_result["warnings"]:
-                    print("All validation checks passed.")
+                    if validation_result["warnings"]:
+
+                        print("\nValidation warnings:")
+
+                        for warning in validation_result["warnings"]:
+                            print("-", warning)
+
+                    if (
+                        not validation_result["errors"]
+                        and not validation_result["warnings"]
+                    ):
+                        print("All validation checks passed.")
 
             else:
 
@@ -225,9 +348,10 @@ def main():
                     "Field extraction reason:",
                     field_extraction_result.get(
                         "reason",
-                        "Field extraction is not available for this document type."
+                        "Both LLM and rule-based extraction failed."
                     )
                 )
+
 
         else:
 

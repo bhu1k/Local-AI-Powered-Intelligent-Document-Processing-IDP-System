@@ -41,19 +41,6 @@ REQUIRED_FIELDS = {
         "total"
     ],
 
-    "agreement": [
-        "document_number",
-        "effective_date",
-        "parties",
-        "service",
-        "term",
-        "service_fee",
-        "payment_terms",
-        "renewal",
-        "termination",
-        "governing_law"
-    ],
-
     "inspection_report": [
         "document_number",
         "inspection_date",

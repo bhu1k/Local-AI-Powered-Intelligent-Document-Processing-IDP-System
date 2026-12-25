@@ -397,6 +397,45 @@ def normalize_vendor_register_fields(fields: dict) -> dict:
     return fields
 
 
+def normalize_service_request_fields(fields: dict) -> dict:
+    """
+    Normalize service request fields to match the existing
+    rule-based extraction structure.
+    """
+
+    asset = fields.get("asset")
+
+    if isinstance(asset, dict):
+
+        asset_type = asset.get("type")
+        identifier = asset.get("identifier")
+
+        parts = [
+            str(value).strip()
+            for value in [asset_type, identifier]
+            if value is not None and str(value).strip()
+        ]
+
+        fields["asset"] = " ".join(parts) if parts else None
+
+    return fields
+
+
+def normalize_inspection_report_fields(fields: dict) -> dict:
+    """
+    Normalize boolean test results into readable PASS/FAIL values.
+    """
+
+    test_results = fields.get("test_results")
+
+    if isinstance(test_results, dict):
+
+        for key, value in test_results.items():
+
+            if isinstance(value, bool):
+                test_results[key] = "PASS" if value else "FAIL"
+
+    return fields
 
 def extract_fields_with_LLM(
     document_type: str,
@@ -433,16 +472,28 @@ def extract_fields_with_LLM(
                 extracted_fields
             )
 
+        elif document_type == "service_request":
+
+            extracted_fields = normalize_service_request_fields(
+            extracted_fields
+            )
+
+        elif document_type == "inspection_report":
+
+            extracted_fields = normalize_inspection_report_fields(
+            extracted_fields
+            )
+
         elif document_type == "delivery_note":
 
             extracted_fields = calculate_delivery_note_fields(
-                extracted_fields
+            extracted_fields
             )
 
         elif document_type == "vendor_register":
 
             extracted_fields = normalize_vendor_register_fields(
-                extracted_fields
+            extracted_fields
             )
 
         return {
