@@ -1,7 +1,6 @@
 
 import re
-from math import isclose
-
+from math import isclose, isfinite
 
 REQUIRED_FIELDS = {
     "invoice": [
@@ -240,22 +239,51 @@ def validate_fields(fields: dict) -> dict:
 
             items = fields.get("items", [])
 
-            if not items:
+            if not isinstance(items, list):
+                errors.append(
+                    "Delivery note items must be a list."
+                )
+                items = []
+
+            elif not items:
                 errors.append(
                     "Delivery note contains no line items."
                 )
 
             for index, item in enumerate(items, start=1):
 
-                if item["ordered_quantity"] < 0:
+                if not isinstance(item, dict):
                     errors.append(
-                        f"Item {index}: ordered quantity cannot be negative."
+                        f"Item {index}: line item must be an object."
                     )
+                    continue
 
-                if item["delivered_quantity"] < 0:
-                    errors.append(
-                        f"Item {index}: delivered quantity cannot be negative."
-                    )
+                for quantity_field in (
+                    "ordered_quantity",
+                    "delivered_quantity"
+                ):
+
+                    quantity = item.get(quantity_field)
+
+                    if quantity is None:
+                        errors.append(
+                            f"Item {index}: {quantity_field} is missing."
+                        )
+
+                    elif (
+                        isinstance(quantity, bool)
+                        or not isinstance(quantity, (int, float))
+                        or not isfinite(quantity)
+                    ):
+                        errors.append(
+                            f"Item {index}: {quantity_field} must be numeric."
+                        )
+
+                    elif quantity < 0:
+                        errors.append(
+                            f"Item {index}: {quantity_field.replace('_', ' ')} cannot be negative."
+                        )
+
 
         if document_type in {"invoice", "receipt", "purchase_order"}:
 

@@ -2,6 +2,7 @@
 import json
 
 from src.LLM.ollama_client import generate_json
+from src.LLM.schemas import validate_document_schema
 
 
 def get_document_schemas():
@@ -20,7 +21,17 @@ def get_document_schemas():
             "currency": None,
             "subtotal": None,
             "vat": None,
-            "total": None
+            "total": None,
+            "po_reference": None,
+            "line_items": [
+                {
+                    "item_code": None,
+                    "description": None,
+                    "quantity": None,
+                    "unit_price": None,
+                    "total_price": None
+                }
+            ]
         },
 
         "receipt": {
@@ -44,7 +55,16 @@ def get_document_schemas():
             "currency": None,
             "subtotal": None,
             "vat": None,
-            "total": None
+            "total": None,
+            "line_items": [
+                {
+                    "item_code": None,
+                    "description": None,
+                    "quantity": None,
+                    "unit_price": None,
+                    "total_price": None
+                }
+            ]
         },
 
         "agreement": {
@@ -201,6 +221,66 @@ by Python after extraction.
 Return items as an empty list if no items are found.
 """,
 
+        "invoice": """
+Extract every individual invoice line item.
+
+For each item, extract:
+- item_code: product or item code, if present; otherwise null.
+- description: the item description.
+- quantity: numeric quantity.
+- unit_price: numeric price for one unit.
+- total_price: numeric line total.
+
+For example, if the document contains:
+Industrial safety gloves | Qty 10 | Unit price 25.00
+
+Extract:
+{
+    "item_code": null,
+    "description": "Industrial safety gloves",
+    "quantity": 10,
+    "unit_price": 25.00,
+    "total_price": null
+}
+
+Do not confuse the invoice subtotal, VAT or grand total
+with an individual line item's total_price.
+
+If the line total is explicitly available, extract it.
+If it is not available, use null. Do not calculate it.
+
+Return every item in the line_items array.
+Return an empty array only if no individual items are listed.
+""",
+
+"purchase_order": """
+Extract every individual purchase-order line item.
+
+For each item, extract:
+- item_code: product or item code, if present; otherwise null.
+- description: the item description.
+- quantity: numeric quantity.
+- unit_price: numeric price for one unit.
+- total_price: numeric line total.
+
+For example, if the document contains:
+A-101 | Industrial safety gloves | 10 | 25 | 250
+
+Extract:
+{
+    "item_code": "A-101",
+    "description": "Industrial safety gloves",
+    "quantity": 10,
+    "unit_price": 25.00,
+    "total_price": 250.00
+}
+
+Do not confuse the purchase-order subtotal, VAT or grand total
+with an individual line item's total_price.
+
+Return every item in the line_items array.
+Return an empty array only if no individual items are listed.
+""",
         "vendor_register": """
 Extract every vendor record.
 
@@ -253,6 +333,53 @@ DOCUMENT TEXT:
 
     return prompt
 
+def normalize_line_items_fields(fields: dict) -> dict:
+    """
+    Normalize invoice and purchase-order line items.
+
+    Calculate total_price only when it is missing and both
+    quantity and unit_price are available.
+    """
+
+    line_items = fields.get("line_items") or []
+
+    normalized_items = []
+
+    for item in line_items:
+
+        if not isinstance(item, dict):
+            raise ValueError(
+                "Each line item must be a JSON object."
+            )
+
+        quantity = item.get("quantity")
+        unit_price = item.get("unit_price")
+        total_price = item.get("total_price")
+
+        if (
+            total_price is None
+            and quantity is not None
+            and unit_price is not None
+        ):
+            quantity = float(quantity)
+            unit_price = float(unit_price)
+
+            total_price = round(
+                quantity * unit_price,
+                2
+            )
+
+        normalized_items.append({
+            "item_code": item.get("item_code"),
+            "description": item.get("description"),
+            "quantity": quantity,
+            "unit_price": unit_price,
+            "total_price": total_price
+        })
+
+    fields["line_items"] = normalized_items
+
+    return fields
 
 def normalize_agreement_fields(fields: dict) -> dict:
     """
@@ -437,13 +564,15 @@ def normalize_inspection_report_fields(fields: dict) -> dict:
 
     return fields
 
+
 def extract_fields_with_LLM(
     document_type: str,
     document_text: str
 ) -> dict:
     """
     Extract structured fields using a local Ollama model,
-    then apply deterministic Python post-processing.
+    apply deterministic post-processing, and validate the
+    resulting structure using Pydantic.
     """
 
     try:
@@ -461,10 +590,14 @@ def extract_fields_with_LLM(
             )
 
         # The document type is determined by our application.
-        # Do not rely on the LLM to reproduce it correctly.
         extracted_fields["document_type"] = document_type
 
         # Apply document-specific post-processing.
+        if document_type in ("invoice", "purchase_order"):
+
+            extracted_fields = normalize_line_items_fields(
+                extracted_fields
+            )
 
         if document_type == "agreement":
 
@@ -475,31 +608,38 @@ def extract_fields_with_LLM(
         elif document_type == "service_request":
 
             extracted_fields = normalize_service_request_fields(
-            extracted_fields
+                extracted_fields
             )
 
         elif document_type == "inspection_report":
 
             extracted_fields = normalize_inspection_report_fields(
-            extracted_fields
+                extracted_fields
             )
 
         elif document_type == "delivery_note":
 
             extracted_fields = calculate_delivery_note_fields(
-            extracted_fields
+                extracted_fields
             )
 
         elif document_type == "vendor_register":
 
             extracted_fields = normalize_vendor_register_fields(
-            extracted_fields
+                extracted_fields
             )
+
+        # Validate the final structure using Pydantic.
+
+        validated_fields = validate_document_schema(
+            document_type,
+            extracted_fields
+        )
 
         return {
             "status": "success",
             "document_type": document_type,
-            "fields": extracted_fields
+            "fields": validated_fields
         }
 
     except Exception as error:
@@ -509,3 +649,5 @@ def extract_fields_with_LLM(
             "document_type": document_type,
             "reason": str(error)
         }
+
+   
