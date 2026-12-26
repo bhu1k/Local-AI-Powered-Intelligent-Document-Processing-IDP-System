@@ -22,11 +22,15 @@ def make_record():
             "document_type": "pdf",
             "extraction_method": "pymupdf",
         },
+
         "classification": {
-            "status": "success",
-            "document_type": "delivery_note",
-            "confidence": 1.0,
+        "status": "success",
+        "document_type": "delivery_note",
+        "confidence": 1.0,
+        "classification_status": "classified",
+        "score_margin": 8,
         },
+
         "field_extraction": {
             "status": "success",
             "document_type": "delivery_note",
@@ -51,6 +55,18 @@ def make_record():
             "errors": [],
             "warnings": [],
         },
+        "quality_assessment": {
+            "status": "passed",
+            "summary": {
+                "supported_fields": 8,
+                "fields_needing_review": 1,
+                "not_provided_fields": 2,
+                "derived_fields": 1,
+                "assessable_fields": 9,
+                "match_percentage": 88.89,
+            },
+        },
+        
     }
 
 
@@ -100,6 +116,9 @@ def test_build_report_rows_preserves_nested_fields():
 
     assert items[0]["description"] == "Safety gloves"
     assert items[0]["quantity_difference"] == 2
+    assert rows[0]["classification_status"] == "classified"
+    assert rows[0]["classification_score_margin"] == 8
+    assert rows[0]["classification_review_reason"] == ""
 
 
 def test_export_csv(tmp_path):
@@ -174,3 +193,68 @@ def test_export_reports_with_no_documents(tmp_path):
     assert result["documents_exported"] == 0
     assert (tmp_path / "idp_report.csv").exists()
     assert (tmp_path / "idp_report.xlsx").exists()
+
+def test_build_report_rows_includes_classification_review_reason():
+
+    record = make_record()
+
+    record["classification"]["classification_status"] = "needs_review"
+    record["classification"]["score_margin"] = 3
+
+    record["field_extraction"] = {
+        "status": "skipped",
+        "extraction_engine": "none",
+        "reason": "Classification requires human review.",
+    }
+
+    columns, rows = build_report_rows([record])
+
+    assert "classification_status" in columns
+    assert "classification_score_margin" in columns
+    assert "classification_review_reason" in columns
+
+    assert rows[0]["classification_status"] == "needs_review"
+    assert rows[0]["classification_score_margin"] == 3
+
+    assert (
+        rows[0]["classification_review_reason"]
+        == "Classification requires human review."
+    )
+
+    assert rows[0]["field_extraction_status"] == "skipped"
+    assert rows[0]["extraction_engine"] == "none"
+
+def test_build_report_rows_includes_quality_metrics():
+
+    record = make_record()
+
+    columns, rows = build_report_rows([record])
+
+    assert "quality_status" in columns
+    assert "source_match_percentage" in columns
+    assert "supported_fields" in columns
+    assert "needs_review_fields" in columns
+    assert "not_provided_fields" in columns
+    assert "derived_fields" in columns
+
+    assert rows[0]["quality_status"] == "passed"
+    assert rows[0]["source_match_percentage"] == 88.89
+    assert rows[0]["supported_fields"] == 8
+    assert rows[0]["needs_review_fields"] == 1
+    assert rows[0]["not_provided_fields"] == 2
+    assert rows[0]["derived_fields"] == 1
+
+
+def test_build_report_rows_handles_missing_quality_assessment():
+
+    record = make_record()
+    record["quality_assessment"] = None
+
+    columns, rows = build_report_rows([record])
+
+    assert rows[0]["quality_status"] == ""
+    assert rows[0]["source_match_percentage"] == ""
+    assert rows[0]["supported_fields"] == ""
+    assert rows[0]["needs_review_fields"] == ""
+    assert rows[0]["not_provided_fields"] == ""
+    assert rows[0]["derived_fields"] == ""

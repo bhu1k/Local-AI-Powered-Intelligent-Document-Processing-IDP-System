@@ -71,31 +71,6 @@ def parse_decimal(value):
 
     return None
 
-
-
-    # Handle numeric equivalence: 25, 25.0, and 25.00
-    try:
-        number = Decimal(value_text.replace(",", ""))
-
-        if number.is_finite():
-
-            # Match the number independently of trailing decimal zeros.
-            number_pattern = re.compile(
-                r"(?<![\d.])"
-                + re.escape(format(number.normalize(), "f"))
-                + r"(?:\.0+)?"
-                + r"(?![\d.])"
-            )
-
-            if number_pattern.search(source_text.replace(",", "")):
-                return True
-
-    except (InvalidOperation, ValueError):
-        pass
-
-    return False
-
-
 def assess_field(
     field_name: str,
     value,

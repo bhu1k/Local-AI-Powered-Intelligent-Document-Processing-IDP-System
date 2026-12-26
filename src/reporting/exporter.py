@@ -26,6 +26,12 @@ BASE_COLUMNS = [
     "validation_status",
     "validation_errors",
     "validation_warnings",
+    "quality_status",
+    "source_match_percentage",
+    "supported_fields",
+    "needs_review_fields",
+    "not_provided_fields",
+    "derived_fields",
 ]
 
 
@@ -110,7 +116,8 @@ def build_report_rows(records: list[dict]) -> tuple[list[str], list[dict]]:
         classification = record.get("classification") or {}
         field_extraction = record.get("field_extraction") or {}
         validation = record.get("validation") or {}
-
+        quality_assessment = record.get("quality_assessment") or {}
+        quality_summary = quality_assessment.get("summary") or {}
         fields = field_extraction.get("fields") or {}
 
         if not isinstance(fields, dict):
@@ -127,11 +134,24 @@ def build_report_rows(records: list[dict]) -> tuple[list[str], list[dict]]:
             "extraction_status": extraction.get("status", ""),
             "extraction_method": extraction.get("extraction_method", ""),
             "classification_confidence": classification.get("confidence", ""),
+            "classification_status": classification.get("classification_status", ""),
+            "classification_score_margin": classification.get("score_margin", ""),
+            "classification_review_reason": field_extraction.get("reason", ""),
             "extraction_engine": field_extraction.get("extraction_engine", ""),
             "field_extraction_status": field_extraction.get("status", ""),
             "validation_status": validation.get("status", ""),
             "validation_errors": json_cell(validation.get("errors", [])),
             "validation_warnings": json_cell(validation.get("warnings", [])),
+            "quality_status": quality_assessment.get("status", ""),
+            "source_match_percentage": (
+                quality_summary.get("match_percentage")
+                if quality_summary.get("match_percentage") is not None
+                else ""
+            ),
+            "supported_fields": quality_summary.get("supported_fields", ""),
+            "needs_review_fields": quality_summary.get("fields_needing_review", ""),
+            "not_provided_fields": quality_summary.get("not_provided_fields", ""),
+            "derived_fields": quality_summary.get("derived_fields", ""),
         }
 
         for key, value in fields.items():
