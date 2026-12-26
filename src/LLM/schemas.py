@@ -81,6 +81,10 @@ class PurchaseOrderSchema(DocumentSchema):
     vat: float | None = None
     total: float | None = None
 
+    line_items: list[LineItemSchema] = Field(
+        default_factory=list
+    )
+
 
 # --------------------------------------------------
 # SERVICE AGREEMENT

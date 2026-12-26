@@ -64,6 +64,7 @@ def configure_pipeline(
     rule_status="success",
     llm_validation_status="passed",
     rule_validation_status="passed",
+    classification_status="classified",
     duplicate_file_exists=True,
     save_error=None,
 ):
@@ -122,12 +123,26 @@ def configure_pipeline(
         lambda path: extraction_result
     )
 
+    document_type = (
+        "unknown"
+        if classification_status == "unknown"
+        else "invoice"
+    )
+
     monkeypatch.setattr(
         pipeline,
         "classify_document",
         lambda text: {
-            "document_type": "invoice",
+            "status": "success",
+            "document_type": document_type,
             "confidence": 0.99,
+            "classification_status": classification_status,
+            "score_margin": 8,
+            "scores": {"invoice": 10, "receipt": 2},
+            "matched_keywords": {
+                "invoice": ["invoice number"],
+                "receipt": [],
+            },
         }
     )
 
@@ -404,6 +419,106 @@ def test_main_successful_llm_extraction(
     assert saved_data["validation"]["status"] == "passed"
     assert (setup_pipeline["output_dir"] / "idp_report.csv").exists()
     assert (setup_pipeline["output_dir"] / "idp_report.xlsx").exists()
+
+
+def test_main_skips_extraction_when_classification_needs_review(
+    setup_pipeline,
+    monkeypatch
+):
+    validation_calls = configure_pipeline(
+        monkeypatch,
+        setup_pipeline,
+        classification_status="needs_review"
+    )
+
+    def unexpected_llm_call(**kwargs):
+        pytest.fail("LLM extraction should not run for needs_review")
+
+    def unexpected_rule_call(text, document_type):
+        pytest.fail("Rule-based extraction should not run for needs_review")
+
+    monkeypatch.setattr(
+        pipeline,
+        "extract_fields_with_LLM",
+        unexpected_llm_call
+    )
+
+    monkeypatch.setattr(
+        pipeline,
+        "extract_fields",
+        unexpected_rule_call
+    )
+
+    pipeline.main()
+
+    output_file = (
+        setup_pipeline["output_dir"]
+        / "doc-001_extraction.json"
+    )
+
+    assert output_file.exists()
+
+    saved_data = json.loads(
+        output_file.read_text(encoding="utf-8")
+    )
+
+    assert saved_data["classification"]["classification_status"] == "needs_review"
+    assert saved_data["field_extraction"]["status"] == "skipped"
+    assert saved_data["field_extraction"]["extraction_engine"] == "none"
+    assert saved_data["validation"] is None
+    assert saved_data["quality_assessment"] is None
+    assert validation_calls == []
+
+
+def test_main_skips_extraction_when_classification_is_unknown(
+    setup_pipeline,
+    monkeypatch
+):
+    validation_calls = configure_pipeline(
+        monkeypatch,
+        setup_pipeline,
+        classification_status="unknown"
+    )
+
+    def unexpected_llm_call(**kwargs):
+        pytest.fail("LLM extraction should not run for unknown documents")
+
+    def unexpected_rule_call(text, document_type):
+        pytest.fail("Rule-based extraction should not run for unknown documents")
+
+    monkeypatch.setattr(
+        pipeline,
+        "extract_fields_with_LLM",
+        unexpected_llm_call
+    )
+
+    monkeypatch.setattr(
+        pipeline,
+        "extract_fields",
+        unexpected_rule_call
+    )
+
+    pipeline.main()
+
+    output_file = (
+        setup_pipeline["output_dir"]
+        / "doc-001_extraction.json"
+    )
+
+    assert output_file.exists()
+
+    saved_data = json.loads(
+        output_file.read_text(encoding="utf-8")
+    )
+
+    assert saved_data["classification"]["document_type"] == "unknown"
+    assert saved_data["classification"]["classification_status"] == "unknown"
+    assert saved_data["field_extraction"]["status"] == "skipped"
+    assert saved_data["field_extraction"]["extraction_engine"] == "none"
+    assert saved_data["validation"] is None
+    assert saved_data["quality_assessment"] is None
+    assert validation_calls == []
+
 
 def test_main_handles_duplicate_document(
     setup_pipeline,
