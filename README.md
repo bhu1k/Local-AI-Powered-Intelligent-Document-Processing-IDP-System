@@ -102,67 +102,49 @@ The pipeline generates individual JSON extraction results and consolidated CSV a
 ## 3. Pipeline Architecture
 
 ```text
-                           Input Documents
-                                  |
-                                  v
-                         Document Ingestion
-                                  |
-                                  v
-                           File Validation
-                                  |
-                                  v
-                     Duplicate Detection (SHA-256)
-                                  |
-                                  v
-                          Text Extraction
-                                  |
-                        +---------+---------+
-                        |                   |
-                        v                   v
-               Digital Extraction          OCR
-                (PDF / Office /          (Images /
-                TXT / CSV)           Scanned PDFs)
-                        |                   |
-                        +---------+---------+
-                                  |
-                                  v
-                        Document Classification
-                                  |
-                    +-------------+-------------+
-                    |                           |
-                Classified                Needs Review
-                    |                           |
-                    v                           v
-                   LLM                     Skip Field
-                Extraction                 Extraction
-                    |
-                    v
-      Extraction / Schema Validation    
-                       |
-                +------+------+
-                |             |
-              Passed        Failed
-                |             |
-                |          Rule-Based
-                |          Fallback
-                |             |
-                +------+------+
-                       |
-                       v
-               Business Validation
-                       |
-                       v
-                Extraction Quality
-                    Assessment
-                        |
-                        v
-                   JSON Outputs
-                        |
-                        v
-                   CSV and Excel
-                      Reports
-
+Input Documents
+    |
+Document Ingestion
+    |
+File Validation
+    |
+Duplicate Detection (SHA-256)
+    |
+Text Extraction
+    |
+    +-------------------+
+    |                   |
+Digital Extraction     OCR
+    |                   |
+    +-------------------+
+    |
+Document Classification
+    |
+    +-------------------+
+    |                   |
+Classified          Needs Review
+    |                   |
+LLM Extraction      Skip Field Extraction
+    |
+Extraction / Schema Validation
+    |
+    +-------------------+
+    |                   |
+Passed              Failed
+    |                   |
+    |              Rule-Based Fallback
+    |                   |
+    +-------------------+
+    |
+Business Validation
+    |
+Extraction Quality Assessment
+    |
+JSON Outputs
+    |
+CSV and Excel Reports
 ```
+
 
 ## 4. Supported Document Formats
 
