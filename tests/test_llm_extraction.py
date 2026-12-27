@@ -1,7 +1,15 @@
-
 import pytest
 
-from src.LLM.field_extractor import extract_fields_with_LLM
+from src.LLM.field_extractor import (
+    extract_fields_with_LLM,
+    get_document_schemas,
+    build_extraction_prompt,
+)
+
+from src.LLM.schemas import (
+    InvoiceSchema,
+    PurchaseOrderSchema,
+)
 
 
 TEST_DOCUMENTS = [
@@ -206,3 +214,52 @@ def test_llm_extraction(test_name, document_type, document_text):
 
             assert line_items[0]["item_code"] == "A-101"
             assert line_items[1]["item_code"] == "A-205"
+
+def test_invoice_schema_supports_due_date():
+    result = InvoiceSchema.model_validate({
+        "document_number": "INV-001",
+        "date": "18 December 2026",
+        "due_date": "17 January 2027",
+    })
+
+    assert result.due_date == "17 January 2027"
+
+
+def test_purchase_order_schema_supports_delivery_date():
+    result = PurchaseOrderSchema.model_validate({
+        "document_number": "PO-001",
+        "date": "15 December 2026",
+        "delivery_date": "28 December 2026",
+    })
+
+    assert result.delivery_date == "28 December 2026"
+
+
+def test_invoice_prompt_includes_due_date():
+    schemas = get_document_schemas()
+
+    assert "due_date" in schemas["invoice"]
+
+    prompt = build_extraction_prompt(
+        "invoice",
+        "Invoice date: 18 December 2026\n"
+        "Due date: 17 January 2027"
+    )
+
+    assert "due_date" in prompt
+    assert "payment due date" in prompt
+
+
+def test_purchase_order_prompt_includes_delivery_date():
+    schemas = get_document_schemas()
+
+    assert "delivery_date" in schemas["purchase_order"]
+
+    prompt = build_extraction_prompt(
+        "purchase_order",
+        "Order date: 15 December 2026\n"
+        "Requested delivery: 28 December 2026"
+    )
+
+    assert "delivery_date" in prompt
+    assert "requested delivery date" in prompt

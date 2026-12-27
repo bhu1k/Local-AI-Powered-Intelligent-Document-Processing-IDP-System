@@ -29,12 +29,15 @@ DOCUMENT_KEYWORDS = {
         "unit price": 1,
     },
 
-    "delivery_note": {
+        "delivery_note": {
         "delivery note": 4,
         "delivery challan": 4,
         "delivered by": 2,
         "received by": 1,
         "quantity delivered": 3,
+        "delivery date": 2,
+        "related po": 1,
+        "supplier": 1,
     },
 
     "agreement": {
@@ -43,6 +46,12 @@ DOCUMENT_KEYWORDS = {
         "terms and conditions": 2,
         "parties": 1,
         "hereinafter": 2,
+        "contract id": 3,
+        "effective date": 1,
+        "payment terms": 1,
+        "renewal": 1,
+        "termination": 1,
+        "governing law": 2,
     },
 
     "inspection_report": {

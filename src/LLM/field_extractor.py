@@ -16,6 +16,7 @@ def get_document_schemas():
             "document_type": "invoice",
             "document_number": None,
             "date": None,
+            "due_date": None,
             "vendor": None,
             "customer": None,
             "currency": None,
@@ -50,6 +51,7 @@ def get_document_schemas():
             "document_type": "purchase_order",
             "document_number": None,
             "date": None,
+            "delivery_date": None,
             "buyer": None,
             "supplier": None,
             "currency": None,
@@ -221,7 +223,15 @@ by Python after extraction.
 Return items as an empty list if no items are found.
 """,
 
-        "invoice": """
+                "invoice": """
+Extract the invoice date and due date separately.
+
+- date: the invoice issue date.
+- due_date: the payment due date.
+
+Do not use the due date as the invoice date.
+If the due date is not present, return null.
+
 Extract every individual invoice line item.
 
 For each item, extract:
@@ -252,8 +262,16 @@ If it is not available, use null. Do not calculate it.
 Return every item in the line_items array.
 Return an empty array only if no individual items are listed.
 """,
+       
+        "purchase_order": """
+Extract the purchase-order date and requested delivery date separately.
 
-"purchase_order": """
+- date: the order date.
+- delivery_date: the requested delivery date, if present.
+
+Do not confuse the order date with the delivery date.
+If the delivery date is not present, return null.
+
 Extract every individual purchase-order line item.
 
 For each item, extract:
@@ -281,6 +299,7 @@ with an individual line item's total_price.
 Return every item in the line_items array.
 Return an empty array only if no individual items are listed.
 """,
+
         "vendor_register": """
 Extract every vendor record.
 

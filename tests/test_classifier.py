@@ -204,3 +204,61 @@ def test_unknown_document_does_not_require_review():
 
     assert result["document_type"] == "unknown"
     assert result["classification_status"] == "unknown"
+
+def test_classifies_delivery_note_with_additional_evidence():
+    result = classify_document(
+        """
+        NORTHSTAR DEMO TRADING LLC
+        DELIVERY NOTE
+        Delivery note number: DN-2026-552
+        Related PO: CBF-PO-2026-088
+        Delivery date: 28 December 2026
+        Supplier: Northstar Demo Trading LLC
+        Received by: Cedar Bay Facilities
+        """
+    )
+
+    assert result["document_type"] == "delivery_note"
+    assert result["classification_status"] == "classified"
+    assert result["score_margin"] >= 4
+
+
+def test_classifies_service_agreement_with_additional_evidence():
+    result = classify_document(
+        """
+        NORTHSTAR DEMO TRADING LLC
+        SERVICE AGREEMENT
+        Contract ID: NSA-SVC-2026-031
+        Effective date: 01 December 2026
+        Parties: Northstar Demo Trading LLC and Cedar Bay Facilities
+        Payment terms: Within 15 days
+        Renewal requires written agreement
+        Termination with 30 days written notice
+        Governing law: United Arab Emirates
+        """
+    )
+
+    assert result["document_type"] == "agreement"
+    assert result["classification_status"] == "classified"
+    assert result["score_margin"] >= 4
+
+
+def test_mixed_document_requires_human_review():
+    result = classify_document(
+        """
+        DIGITAL INVOICE
+        Invoice No: NST-INV-001
+
+        RECEIPT
+        Receipt No: NST-RCP-2026-009
+        Payment method: Card
+        Subtotal: 90.00
+        Thank you.
+
+        PURCHASE ORDER
+        PO Reference: CBF-PO-2026-088
+        """
+    )
+
+    assert result["document_type"] == "receipt"
+    assert result["classification_status"] == "needs_review"

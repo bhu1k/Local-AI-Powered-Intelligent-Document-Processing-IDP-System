@@ -33,6 +33,7 @@ class InvoiceSchema(DocumentSchema):
     document_type: str = "invoice"
     document_number: str | None = None
     date: str | None = None
+    due_date: str | None = None
     vendor: str | None = None
     customer: str | None = None
     currency: str | None = None
@@ -42,6 +43,8 @@ class InvoiceSchema(DocumentSchema):
     total: float | None = None
 
     po_reference: str | None = None
+    payment_terms: str | None = None
+
     line_items: list[LineItemSchema] = Field(
     default_factory=list
 )
@@ -73,6 +76,8 @@ class PurchaseOrderSchema(DocumentSchema):
     document_type: str = "purchase_order"
     document_number: str | None = None
     date: str | None = None
+    delivery_date: str | None = None
+    delivery_location: str | None = None
     buyer: str | None = None
     supplier: str | None = None
     currency: str | None = None
@@ -80,6 +85,8 @@ class PurchaseOrderSchema(DocumentSchema):
     subtotal: float | None = None
     vat: float | None = None
     total: float | None = None
+
+    payment_method: str | None = None
 
     line_items: list[LineItemSchema] = Field(
         default_factory=list
