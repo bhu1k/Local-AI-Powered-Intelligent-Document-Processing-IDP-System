@@ -139,6 +139,12 @@ def test_export_csv(tmp_path):
     assert rows[0]["document_id"] == "doc-001"
     assert rows[0]["document_type"] == "delivery_note"
     assert rows[0]["validation_status"] == "passed"
+    assert rows[0]["quality_status"] == "passed"
+    assert rows[0]["source_match_percentage"] == "88.89"
+    assert rows[0]["supported_fields"] == "8"
+    assert rows[0]["needs_review_fields"] == "1"
+    assert rows[0]["not_provided_fields"] == "2"
+    assert rows[0]["derived_fields"] == "1"
 
 
 def test_export_excel_creates_all_sheets(tmp_path):
@@ -161,6 +167,34 @@ def test_export_excel_creates_all_sheets(tmp_path):
     documents = workbook["Documents"]
 
     assert documents["A2"].value == "doc-001"
+    document_headers = {
+        cell.value: cell.column
+        for cell in documents[1]
+    }
+
+    assert documents.cell(
+        row=2, column=document_headers["quality_status"]
+    ).value == "passed"
+
+    assert documents.cell(
+        row=2, column=document_headers["source_match_percentage"]
+    ).value == 88.89
+
+    assert documents.cell(
+        row=2, column=document_headers["supported_fields"]
+    ).value == 8
+
+    assert documents.cell(
+        row=2, column=document_headers["needs_review_fields"]
+    ).value == 1
+
+    assert documents.cell(
+        row=2, column=document_headers["not_provided_fields"]
+    ).value == 2
+
+    assert documents.cell(
+        row=2, column=document_headers["derived_fields"]
+    ).value == 1
 
     delivery_items = workbook["Delivery Items"]
 
