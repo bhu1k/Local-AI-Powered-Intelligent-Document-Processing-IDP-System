@@ -24,6 +24,7 @@ def get_document_schemas():
             "vat": None,
             "total": None,
             "po_reference": None,
+            "payment_terms": None,
             "line_items": [
                 {
                     "item_code": None,
@@ -44,7 +45,17 @@ def get_document_schemas():
             "currency": None,
             "subtotal": None,
             "vat": None,
-            "total": None
+            "total": None,
+            "payment_method": None,
+            "line_items": [
+                {
+                    "item_code": None,
+                    "description": None,
+                    "quantity": None,
+                    "unit_price": None,
+                    "total_price": None
+                }
+            ]
         },
 
         "purchase_order": {
@@ -52,6 +63,7 @@ def get_document_schemas():
             "document_number": None,
             "date": None,
             "delivery_date": None,
+            "delivery_location": None,
             "buyer": None,
             "supplier": None,
             "currency": None,
@@ -223,7 +235,29 @@ by Python after extraction.
 Return items as an empty list if no items are found.
 """,
 
-                "invoice": """
+        "receipt": """
+Extract the payment method exactly as stated in the receipt.
+Examples include Card, Cash and Bank Transfer.
+If the payment method is not present, return null.
+
+Extract every individual receipt line item.
+
+For each item, extract:
+- item_code: product or item code, if present; otherwise null.
+- description: item description.
+- quantity: numeric quantity.
+- unit_price: numeric price for one unit.
+- total_price: numeric line total, if explicitly available.
+
+Do not confuse subtotal, VAT or grand total
+with an individual item's total_price.
+
+Return every listed item in line_items.
+Return an empty array if no individual items are listed.
+""",
+
+
+        "invoice": """
 Extract the invoice date and due date separately.
 
 - date: the invoice issue date.
@@ -261,6 +295,10 @@ If it is not available, use null. Do not calculate it.
 
 Return every item in the line_items array.
 Return an empty array only if no individual items are listed.
+
+Extract payment_terms exactly as stated in the invoice.
+Examples include "30 days" or "Due within 15 days".
+If payment terms are not present, return null.
 """,
        
         "purchase_order": """
@@ -298,6 +336,10 @@ with an individual line item's total_price.
 
 Return every item in the line_items array.
 Return an empty array only if no individual items are listed.
+
+Extract delivery_location exactly as stated in the document.
+Do not confuse the delivery location with the buyer's address.
+If no delivery location is present, return null.
 """,
 
         "vendor_register": """
@@ -612,8 +654,11 @@ def extract_fields_with_LLM(
         extracted_fields["document_type"] = document_type
 
         # Apply document-specific post-processing.
-        if document_type in ("invoice", "purchase_order"):
-
+        if document_type in (
+            "invoice",
+            "receipt",
+            "purchase_order"
+        ):
             extracted_fields = normalize_line_items_fields(
                 extracted_fields
             )

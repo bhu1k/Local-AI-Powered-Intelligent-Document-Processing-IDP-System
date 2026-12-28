@@ -65,6 +65,11 @@ class ReceiptSchema(DocumentSchema):
     subtotal: float | None = None
     vat: float | None = None
     total: float | None = None
+    payment_method: str | None = None
+
+    line_items: list[LineItemSchema] = Field(
+        default_factory=list
+    )
 
 
 # --------------------------------------------------
@@ -85,9 +90,7 @@ class PurchaseOrderSchema(DocumentSchema):
     subtotal: float | None = None
     vat: float | None = None
     total: float | None = None
-
-    payment_method: str | None = None
-
+    
     line_items: list[LineItemSchema] = Field(
         default_factory=list
     )

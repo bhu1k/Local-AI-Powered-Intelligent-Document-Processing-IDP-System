@@ -177,6 +177,7 @@ def test_extract_invoice_fields():
     Subtotal: 450.00
     VAT (5%): 22.50
     Total: AED 472.50
+    Payment terms: 30 days
     """
 
     result = extract_fields(text, "invoice")
@@ -194,6 +195,7 @@ def test_extract_invoice_fields():
     assert fields["subtotal"] == 450.00
     assert fields["vat"] == 22.50
     assert fields["total"] == 472.50
+    assert fields["payment_terms"] == "30 days"
 
 
 # --------------------------------------------------
@@ -207,6 +209,9 @@ def test_extract_receipt_fields():
     Vendor: Cedar Bay Supplies
     Customer: Northstar Trading
     Currency: AED
+    Safety gloves 2 x 25.00 50.00
+    Protective goggles 1 x 40.00 40.00
+    Payment method: Card (demo)
     Subtotal: 100.00
     VAT: 5.00
     Total: 105.00
@@ -226,6 +231,84 @@ def test_extract_receipt_fields():
     assert fields["vat"] == 5.00
     assert fields["total"] == 105.00
 
+    assert fields["payment_method"] == "Card"
+
+    assert len(fields["line_items"]) == 2
+
+    assert fields["line_items"][0] == {
+        "item_code": None,
+        "description": "Safety gloves",
+        "quantity": 2.0,
+        "unit_price": 25.0,
+        "total_price": 50.0
+    }
+
+    assert fields["line_items"][1]["description"] == "Protective goggles"
+    assert fields["line_items"][1]["quantity"] == 1.0
+    assert fields["line_items"][1]["total_price"] == 40.0
+
+def test_extract_receipt_fields_with_column_layout():
+    text = """
+    CEDAR BAY OFFICE SUPPLIES
+    RECEIPT
+    Receipt No: CBO-RCP-2026-127
+    Date: 24 December 2026
+    Customer: Northstar Demo Trading LLC
+    Currency: AED
+
+    Description
+    Quantity
+    Unit price
+    Amount
+    Printer paper (A4)
+    3
+    18.00
+    54.00
+    Ink cartridges
+    2
+    65.00
+    130.00
+    Document folders
+    5
+    8.00
+    40.00
+
+    Subtotal: AED 224.00
+    VAT (5%): AED 11.20
+    TOTAL: AED 235.20
+    Payment method: Card (demo)
+    """
+
+    result = extract_fields(text, "receipt")
+
+    assert result["status"] == "success"
+
+    fields = result["fields"]
+    items = fields["line_items"]
+
+    assert len(items) == 3
+
+    assert items[0] == {
+        "item_code": None,
+        "description": "Printer paper (A4)",
+        "quantity": 3.0,
+        "unit_price": 18.0,
+        "total_price": 54.0
+    }
+
+    assert items[1]["description"] == "Ink cartridges"
+    assert items[1]["quantity"] == 2.0
+    assert items[1]["unit_price"] == 65.0
+    assert items[1]["total_price"] == 130.0
+
+    assert items[2]["description"] == "Document folders"
+    assert items[2]["quantity"] == 5.0
+    assert items[2]["unit_price"] == 8.0
+    assert items[2]["total_price"] == 40.0
+
+    assert fields["subtotal"] == 224.0
+    assert fields["vat"] == 11.2
+    assert fields["total"] == 235.2
 
 def test_receipt_uses_first_line_when_vendor_missing():
     text = """
@@ -261,6 +344,8 @@ def test_extract_purchase_order_fields():
     Subtotal: 1000.00
     VAT: 50.00
     Grand Total: 1050.00
+    Delivery location
+    Warehouse 4, Demo Industrial Zone
     """
 
     result = extract_fields(text, "purchase_order")
@@ -277,6 +362,7 @@ def test_extract_purchase_order_fields():
     assert fields["subtotal"] == 1000.00
     assert fields["vat"] == 50.00
     assert fields["total"] == 1050.00
+    assert fields["delivery_location"] == "Warehouse 4, Demo Industrial Zone"
 
 
 # --------------------------------------------------

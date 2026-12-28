@@ -160,6 +160,121 @@ def extract_delivery_items(text: str) -> list:
 
     return items
 
+def extract_receipt_items(text: str) -> list:
+    """
+    Extract receipt line items from either:
+    1. Inline format:
+       Safety gloves 2 x 25.00 50.00
+
+    2. Column-based format:
+       Printer paper (A4)
+       3
+       18.00
+       54.00
+
+    Returns description, quantity, unit price and total price.
+    """
+
+    items = []
+
+    lines = [
+        line.strip()
+        for line in text.splitlines()
+        if line.strip()
+    ]
+
+    # FORMAT 1: Column-based receipt
+    # Description -> Quantity -> Unit price -> Amount
+
+    for index, line in enumerate(lines):
+        if line.lower() == "description":
+
+            headers = [
+                value.lower()
+                for value in lines[index:index + 4]
+            ]
+
+            if headers == [
+                "description",
+                "quantity",
+                "unit price",
+                "amount"
+            ]:
+
+                data_index = index + 4
+
+                while data_index + 3 < len(lines):
+
+                    description = lines[data_index]
+
+                    # Stop at the receipt totals or footer.
+                    if re.match(
+                        r"^(subtotal|vat|total|payment method|thank you)",
+                        description,
+                        re.IGNORECASE
+                    ):
+                        break
+
+                    quantity_text = lines[data_index + 1]
+                    unit_price_text = lines[data_index + 2]
+                    total_price_text = lines[data_index + 3]
+
+                    number_pattern = r"^\d+(?:[.,]\d+)?$"
+
+                    # Confirm that the next three lines are numeric.
+                    if not all(
+                        re.fullmatch(number_pattern, value)
+                        for value in [
+                            quantity_text,
+                            unit_price_text,
+                            total_price_text
+                        ]
+                    ):
+                        break
+
+                    items.append({
+                        "item_code": None,
+                        "description": description,
+                        "quantity": float(
+                            quantity_text.replace(",", ".")
+                        ),
+                        "unit_price": normalize_amount(
+                            unit_price_text
+                        ),
+                        "total_price": normalize_amount(
+                            total_price_text
+                        )
+                    })
+
+                    data_index += 4
+
+            if items:
+                return items
+
+    # FORMAT 2: Inline receipt items
+    pattern = (
+        r"(?im)^\s*"
+        r"(.+?)\s+"
+        r"(\d+(?:\.\d+)?)\s*[xX×]\s*"
+        r"(\d+(?:,\d{1,2}|\.\d{1,2})?)\s+"
+        r"(\d+(?:,\d{1,2}|\.\d{1,2})?)"
+        r"\s*$"
+    )
+
+    for match in re.finditer(pattern, text):
+
+        description = match.group(1).strip()
+
+        items.append({
+            "item_code": None,
+            "description": description,
+            "quantity": float(match.group(2)),
+            "unit_price": normalize_amount(match.group(3)),
+            "total_price": normalize_amount(match.group(4))
+        })
+
+    return items
+
 def extract_fields(text: str, document_type: str) -> dict:
     """
     Extract structured fields based on document category.
@@ -206,6 +321,14 @@ def extract_fields(text: str, document_type: str) -> dict:
         )
 
         fields["total"] = find_amount(r"\bTotal\b", text)
+        fields["payment_terms"] = (
+            find_labeled_value("Payment terms", text)
+            or find_value(
+                r"Payment terms\s*\n\s*([^\n]+)",
+                text
+            )
+        )
+        
 
     # RECEIPT
     elif document_type == "receipt":
@@ -255,6 +378,14 @@ def extract_fields(text: str, document_type: str) -> dict:
 
         fields["total"] = find_amount(r"\bTotal\b", text)
 
+        fields["payment_method"] = find_value(
+            r"Payment method\s*[:#]?\s*([^\n(]+)",
+
+            text
+        )
+
+        fields["line_items"] = extract_receipt_items(text)
+
     # PURCHASE ORDER
     elif document_type == "purchase_order":
 
@@ -266,6 +397,14 @@ def extract_fields(text: str, document_type: str) -> dict:
         fields["date"] = find_value(
             r"Order Date\s*[:|#]?\s*([^\n|]+)",
             text
+        )
+
+        fields["delivery_location"] = (
+            find_labeled_value("Delivery location", text)
+            or find_value(
+                r"Delivery location\s*\n\s*([^\n]+)",
+                text
+            )
         )
 
         fields["buyer"] = find_value(
