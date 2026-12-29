@@ -190,13 +190,6 @@ CSV and Excel Reports
 ```text
 local-idp-pipeline/
 │
-├── data/
-│   ├── input/
-│   ├── processed/
-│   │   ├── ingested/
-│   │   └── ingestion_manifest.csv
-│   └── output/
-│
 ├── src/
 │   ├── ingestion/
 │   ├── extraction/
@@ -221,10 +214,34 @@ local-idp-pipeline/
 ├── manual_all_llm_extraction.py
 ├── manual_validation.py
 │
+├── test_LLM_extraction.py
+├── test_all_extractors.py
+├── test_classifier.py
+├── test_document_extractor.py
+├── test_field_extractor.py
+├── test_full_extraction.py
+├── test_mixed_pdf_extractor.py
+├── test_ocr_extractor.py
+├── test_pdf_extractor.py
+├── test_scanned_pdf_extractor.py
+│
 ├── requirements.txt
 ├── requirements-dev.txt
+├── .gitignore
+├── LICENSE
 └── README.md
 ```
+**Runtime Data Directories:**
+
+The application uses the following directories for local document processing:
+
+- `data/input/` – Place original business documents here before running the pipeline.
+- `data/processed/` – Stores intermediate processing data, including ingested documents and ingestion metadata.
+- `data/output/` – Stores generated extraction results and consolidated CSV and Excel reports.
+
+Create these directories locally if they do not already exist. They are excluded from Git using `.gitignore` to avoid committing source documents, intermediate files, and generated outputs.
+
+**Testing:** The `tests/` directory contains the main automated test suite. Additional root-level test scripts support separate extraction and pipeline testing.
 
 ## 7. Installation and Setup
 
@@ -267,19 +284,35 @@ python -m pip install -r requirements-dev.txt
 
 ### 7.4 Install Tesseract OCR
 
-On macOS using Homebrew:
+Tesseract OCR is a system-level dependency and must be installed separately from Python packages.
+
+**macOS (Homebrew):**
 
 ```bash
 brew install tesseract
 ```
 
-Verify the installation:
+**Ubuntu / Debian:**
+
+```bash
+sudo apt update
+sudo apt install tesseract-ocr
+```
+
+**Windows:**
+
+Install Tesseract OCR using the official installation instructions:
+
+https://github.com/UB-Mannheim/tesseract/wiki
+
+**Verify the installation on all platforms:**
 
 ```bash
 tesseract --version
 ```
 
-Tesseract must be installed separately from the Python dependencies.
+The Tesseract executable must be available in your system PATH.
+
 
 ### 7.5 Install Ollama and download the model
 
@@ -322,7 +355,7 @@ Run the complete test suite:
 ```bash
 python -m pytest -q
 ```
-**Latest verified test results: 192 passed, 5 warnings (47.19 seconds).**
+**Latest verified test results: 192 passed, 5 warnings.**
 
 The warnings are SWIG-related deprecation warnings from third-party dependencies. All tests passed successfully.
 
