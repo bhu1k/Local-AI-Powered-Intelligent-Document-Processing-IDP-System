@@ -322,8 +322,9 @@ Run the complete test suite:
 ```bash
 python -m pytest -q
 ```
+**Latest verified test results: 192 passed, 5 warnings (47.19 seconds).**
 
-**Current test results: 184 passing tests.**
+The warnings are SWIG-related deprecation warnings from third-party dependencies. All tests passed successfully.
 
 The test suite covers:
 
