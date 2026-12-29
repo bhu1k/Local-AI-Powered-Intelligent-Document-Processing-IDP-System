@@ -5,5 +5,3 @@ python-docx==1.2.0
 openpyxl==3.1.5
 python-pptx==1.0.2
 pydantic==2.14.4
-mkdir -p src/api
-touch src/api/__init__.py
